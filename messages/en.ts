@@ -542,6 +542,39 @@ const en: Dictionary = {
     ],
   },
 
+  contact: {
+    eyebrow: "Get in Touch",
+    title: "Have a question? Reach out to us!",
+    description: "We are happy to help.",
+
+    addressHeading: "Address",
+    emailHeading: "Email",
+    phoneHeading: "Phone",
+
+    faqTitle: "Frequently Asked Questions About Antalya VIP Transfers",
+
+    metaTitle: "Contact | Kalypso Exclusive - Antalya VIP Transfer",
+    metaDescription:
+      "Get in touch for your Antalya VIP airport transfer. We are available 24/7 by phone, email or WhatsApp.",
+
+    form: {
+      formLabel: "Contact form",
+      fullName: "Full Name",
+      email: "Email",
+      phone: "Phone",
+      message: "Your Message",
+      optional: "(optional)",
+      submit: "Send",
+      sending: "Sending…",
+
+      privacyLinkText: "I have read the privacy policy",
+      privacyAfter: " and accept it.",
+
+      successMessage:
+        "Your message has been received; we will get back to you shortly.",
+    },
+  },
+
   pages: {
     home: {
       metaTitle:

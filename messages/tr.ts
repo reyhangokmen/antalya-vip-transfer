@@ -663,6 +663,42 @@ const tr = {
     ],
   },
 
+  /** İletişim sayfası — /tr/iletisim */
+  contact: {
+    eyebrow: "İletişime Geçin",
+    title: "Sorunuz mu var? Bize ulaşın!",
+    description: "Size yardımcı olmaktan memnuniyet duyarız.",
+
+    addressHeading: "Adres",
+    emailHeading: "E-posta",
+    phoneHeading: "Telefon",
+
+    faqTitle: "Antalya VIP Transfer Hakkında Sık Sorulan Sorular",
+
+    metaTitle: "İletişim | Kalypso Exclusive - Antalya VIP Transfer",
+    metaDescription:
+      "Antalya VIP havalimanı transferi için bize ulaşın. Telefon, e-posta veya WhatsApp üzerinden 7/24 hizmetinizdeyiz.",
+
+    form: {
+      formLabel: "İletişim formu",
+      fullName: "Ad Soyad",
+      email: "E-posta",
+      phone: "Telefon",
+      message: "Mesajınız",
+      optional: "(opsiyonel)",
+      submit: "Gönder",
+      sending: "Gönderiliyor…",
+
+      /* Onay metni iki parçaya bölünmüştür; ortasında gizlilik politikasına
+         giden bir bağlantı var ve düz metne bağlantı gömülemez. */
+      privacyLinkText: "Gizlilik politikasını",
+      privacyAfter: " okudum ve kabul ediyorum.",
+
+      successMessage:
+        "Mesajınız alındı, en kısa sürede size dönüş yapacağız.",
+    },
+  },
+
   pages: {
     home: {
       metaTitle:

@@ -1,17 +1,10 @@
 import Link from "next/link";
 
-import {
-  CONTACT,
-  MAP_LINK_URL,
-  PHONE_NUMBERS,
-  SITE_NAME,
-  SOCIAL_LINKS,
-  buildMapEmbedUrl,
-} from "@/data/site";
+import { CONTACT, PHONE_NUMBERS, SITE_NAME, SOCIAL_LINKS } from "@/data/site";
 import { NAV_ROUTE_KEYS, pathFor, type Locale } from "@/lib/i18n/config";
 import { t } from "@/lib/i18n/format";
+import { MapEmbed } from "@/components/ui/MapEmbed";
 import {
-  ArrowRightIcon,
   MailIcon,
   MapPinIcon,
   PhoneIcon,
@@ -187,41 +180,15 @@ export function Footer({
             </h2>
             <div className="mt-2 h-px w-12 rule-gold" />
 
-            {/*
-             * Google'ın anahtarsız `output=embed` biçimi kullanılır: Maps
-             * JavaScript API'si veya API anahtarı GEREKMEZ, ücretsizdir.
-             *
-             * Sarmalayıcıya SABİT YÜKSEKLİK verilir (`h-[220px]`): iframe'in
-             * varsayılan içsel boyutu (300×150) yükleme anında düzeni oynatır,
-             * yükseklik dışarıdan sabitlenince kayma olmaz. `overflow-hidden`
-             * yuvarlak köşelerin iframe tarafından taşırılmasını engeller.
-             *
-             * `loading="lazy"` şart — harita görünür alana girmeden yüklenmesi
-             * footer'ı sayfanın en pahalı parçası hâline getirirdi.
-             */}
-            <div className="mt-5 h-[220px] w-full overflow-hidden rounded-lg border border-gold-500/30 bg-noir-800">
-              <iframe
-                src={buildMapEmbedUrl(locale)}
-                width="100%"
-                height="220"
-                style={{ border: 0 }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
+            {/* Harita bloğu iletişim sayfasıyla PAYLAŞILIR
+                (bkz. components/ui/MapEmbed.tsx). */}
+            <div className="mt-5">
+              <MapEmbed
+                locale={locale}
                 title={dict.footer.mapTitle}
-                className="block size-full"
+                linkLabel={dict.footer.openInMaps}
               />
             </div>
-
-            <a
-              href={MAP_LINK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group mt-4 inline-flex items-center gap-2 text-sm text-gold-400 transition-colors hover:text-gold-300"
-            >
-              {dict.footer.openInMaps}
-              <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-1" />
-            </a>
           </div>
         </div>
 

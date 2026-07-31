@@ -24,6 +24,8 @@ export type PlaceholderRouteKey = Exclude<
   | "blog"
   /* Gizlilik politikasının kendi içeriği ve kendi metadata'sı var. */
   | "privacy"
+  /* İletişim sayfası artık gerçek içerikli. */
+  | "contact"
 >;
 
 /**

@@ -45,25 +45,27 @@ export type PhoneNumber = {
 };
 
 /**
- * TODO: Telefon numaraları PLACEHOLDER'dır; canlıya çıkmadan önce gerçek
- * hatlarla değiştirilmelidir. Numaralar hem Footer'da hem JSON-LD'de
- * (LocalBusiness.telephone) kullanılır.
+ * GERÇEK HATLAR. Footer, iletişim sayfası ve JSON-LD
+ * (LocalBusiness.telephone + contactPoint) aynı listeyi okur.
+ *
+ * `e164` boşluksuz ve `+` ile başlar — `tel:` linkleri ve yapısal veri bu
+ * biçimi bekler; `display` ise okunur biçimdir.
  */
 export const PHONE_NUMBERS: readonly PhoneNumber[] = [
-  { labelKey: "airport", display: "+90 555 000 00 01", e164: "+905550000001" },
-  { labelKey: "city", display: "+90 555 000 00 02", e164: "+905550000002" },
-  { labelKey: "alanya", display: "+90 555 000 00 03", e164: "+905550000003" },
-  { labelKey: "whatsapp", display: "+90 555 000 00 04", e164: "+905550000004" },
+  { labelKey: "airport", display: "+90 553 232 34 04", e164: "+905532323404" },
+  { labelKey: "city", display: "+49 163 982 55 10", e164: "+491639825510" },
+  { labelKey: "alanya", display: "+90 532 692 87 75", e164: "+905326928775" },
+  { labelKey: "whatsapp", display: "+90 543 523 21 23", e164: "+905435232123" },
 ];
 
 export const CONTACT = {
-  streetAddress: "Güzelyurt Mahallesi",
+  streetAddress: "Güzelyurt Mahallesi, 26227 Sokak, No: 4/A",
   addressLocality: "Aksu / Antalya",
   addressRegion: "Antalya",
   postalCode: "07112",
   addressCountry: "TR",
-  /** Footer'da tek satırda gösterilen tam adres (yer adları çevrilmez). */
-  fullAddress: "Güzelyurt Mahallesi, Aksu / Antalya",
+  /** Footer ve iletişim sayfasında gösterilen tam adres (yer adları çevrilmez). */
+  fullAddress: "Güzelyurt Mahallesi, 26227 Sokak, No: 4/A, Aksu / Antalya",
   email: "info@antalyaprivatviptransfer.de",
 
   /**
