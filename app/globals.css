@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Antalya Privat VIP Transfer — Tasarım Sistemi
+   --------------------------------------------------------------------------
+   Palet: derin siyah zemin, altın vurgu, krem tipografi.
+   Havalimanı VIP transfer hizmetinin lüks ve sakin hissini yansıtır;
+   bilerek düşük doygunlukta ve az renkli tutulmuştur.
+
+   Tailwind v4 kullanıldığı için tokenlar tailwind.config.js yerine burada,
+   @theme bloğunda tanımlanır. Buradaki her token otomatik olarak bir utility
+   sınıfı üretir (örn. --color-gold-500 → bg-gold-500 / text-gold-500).
+   ========================================================================== */
+
+@theme {
+  /* Zemin tonları — "noir" */
+  --color-noir-950: #08080a;
+  --color-noir-900: #0f0f12;
+  --color-noir-850: #141418;
+  --color-noir-800: #1b1b20;
+  --color-noir-700: #26262c;
+  --color-noir-600: #35353d;
+
+  /* Vurgu — altın */
+  --color-gold-200: #f0e0bd;
+  --color-gold-300: #e4c989;
+  --color-gold-400: #d7b671;
+  --color-gold-500: #c9a55c; /* ana marka rengi */
+  --color-gold-600: #a8873f;
+  --color-gold-700: #7d6530;
+
+  /* Tipografi — krem */
+  --color-cream-50: #faf7f0;
+  --color-cream-100: #f1ece1;
+  --color-cream-300: #cdc5b6;
+  --color-cream-500: #9a9285;
+  --color-cream-700: #6b6559;
+
+  /* Durum renkleri — palete uyacak şekilde kısıldı */
+  --color-danger: #e07a6b;
+  --color-danger-bg: #2a1614;
+  --color-success: #7fc4a0;
+  --color-success-bg: #12241c;
+
+  /* Fontlar (app/layout.tsx içinde next/font ile yüklenir) */
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+/* --------------------------------------------------------------------------
+   Global temel stiller
+   -------------------------------------------------------------------------- */
+
+html {
+  color-scheme: dark;
+  /* Ana sayfadaki iç bağlantılar (örn. "#fiyatlar") yumuşak kaysın.
+     Next.js 16'da sayfa geçişlerinde bunun devre dışı bırakılması için
+     <html> üzerinde data-scroll-behavior="smooth" tanımlıdır. */
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--color-noir-950);
+  color: var(--color-cream-100);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Klavye ile gezinenler için net, markaya uygun odak halkası. */
+:focus-visible {
+  outline: 2px solid var(--color-gold-500);
+  outline-offset: 2px;
+}
+
+/* Tarayıcının otomatik doldurma stilinin koyu temayı bozmasını engelle. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-cream-50);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-noir-850) inset;
+  caret-color: var(--color-cream-50);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* --------------------------------------------------------------------------
+   Yardımcı sınıflar
+   -------------------------------------------------------------------------- */
+
+/* Altın gradyanlı ince ayraç — kart başlıklarının altında kullanılır. */
+@utility rule-gold {
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-gold-600),
+    transparent
+  );
+}
+
+/**
+ * Kaydırma çubuğunu GÖRSEL olarak gizler, işlevi korur.
+ *
+ * Yatay kaydırılan kart şeritlerinde (bkz. HorizontalScrollArrows) kullanılır:
+ * fare tekerleği, dokunmatik kaydırma ve klavye hâlâ çalışır, yalnızca çubuk
+ * çizilmez. Kaydırılabilir olduğu, kenardan kesilen kart ve ok butonlarıyla
+ * belli edilir.
+ */
+@utility scrollbar-hide {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* eski Edge */
+
+  &::-webkit-scrollbar {
+    display: none; /* Chrome, Safari */
+  }
+}
+
+/* Küçük, harf aralığı açılmış üst başlık (eyebrow). */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--color-gold-500);
+}
+
+/* --------------------------------------------------------------------------
+   Scroll ile beliren bölümler (components/ui/Reveal.tsx)
+
+   İçerik BAŞTAN DOM'dadır; yalnızca opaklık ve konumu animasyonlanır. Bu
+   yüzden arama motorları ve ekran okuyucular metni her zaman görür.
+   -------------------------------------------------------------------------- */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(1.25rem);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Hareket hassasiyeti olan kullanıcılar için animasyonu tamamen kapat. */
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Rezervasyon sihirbazı adım geçişi (components/home/BookingWizard.tsx)
+
+   Adım değiştiğinde React alt ağacı `key` ile yeniden takar; bu animasyon da
+   baştan çalışır. Amaç ani zıplamayı yumuşatmak — içerik hemen kullanılabilir
+   durumda, yalnızca görsel bir yerleşme efekti.
+   -------------------------------------------------------------------------- */
+
+@keyframes wizard-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.wizard-step {
+  animation: wizard-step-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wizard-step {
+    animation: none;
+  }
+}

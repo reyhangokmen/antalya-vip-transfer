@@ -1,0 +1,271 @@
+// Antalya Privat VIP Transfer — Kimlik doğrulama şeması (3 rollü)
+// Dokümantasyon: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Sistemdeki üç yetki seviyesi.
+///
+/// SUPER_ADMIN  Tüm sistemi görür. Bu rol KAYIT FORMUNDAN ASLA VERİLMEZ;
+///              yalnızca seed script'i (prisma/seed.ts) ile veya mevcut bir
+///              SUPER_ADMIN'in başka bir ADMIN'i yükseltmesiyle atanır.
+/// ADMIN        Şirket çalışanı. /register sayfasından gelen her kaydın rolü.
+/// CUSTOMER     Müşteri. /customer/register sayfasından gelen her kaydın rolü.
+/// İŞLETME MODELİ:
+///   SUPER_ADMIN  patron — her şeyi görür, personeli onaylar ve rolleri atar
+///   ADMIN        sekreterlik — TÜM rezervasyonları görür, şoför atar
+///   DRIVER       şoför — YALNIZCA kendisine atanmış transferleri görür
+///   CUSTOMER     müşteri — yalnızca kendi rezervasyonları
+///
+/// Otel/bölge bazlı bir bölüşme YOKTUR: işletmenin otellerle bağı yok,
+/// ofisten tüm işi takip eden bir sekreter ve sahada şoförler var.
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  DRIVER
+  CUSTOMER
+}
+
+/// Sisteme giriş yapabilen herkes: çalışanlar (SUPER_ADMIN/ADMIN) ve
+/// müşteriler (CUSTOMER) aynı tabloda tutulur.
+///
+/// Neden tek tablo? Şifre hashleme, sıfırlama token'ı, oturum ve e-posta
+/// benzersizliği üç rol için de birebir aynı çalışır. İki ayrı tablo, bu
+/// mantığın ve şifre sıfırlama akışının kopyalanması demek olurdu. Rol ayrımı
+/// tek bir sütunla yapılır; e-posta domain kuralı ise uygulama katmanında,
+/// kayıt olunan kapıya (staff / customer) göre zorlanır
+/// (bkz. lib/auth/scopes.ts ve lib/validations/email.ts).
+model User {
+  id           String @id @default(cuid())
+  email        String @unique
+  passwordHash String
+
+  /// Varsayılan CUSTOMER'dır: bir kayıt yolu rolü açıkça belirtmezse
+  /// kullanıcı EN AZ yetkili rolü alır (fail-safe).
+  role Role @default(CUSTOMER)
+
+  // Opsiyonel kimlik bilgileri — kayıt formunda zorunlu değil.
+  firstName String?
+  lastName  String?
+
+  // Şifre sıfırlama akışı. Token TEK KULLANIMLIKTIR: kullanıldığı anda
+  // her iki alan da null'a çekilir (bkz. lib/auth/service.ts).
+  resetToken       String?   @unique
+  resetTokenExpiry DateTime?
+
+  // E-posta doğrulama akışı için ayrılmıştır (bu sürümde kullanılmıyor).
+  isVerified Boolean @default(false)
+
+  /// ÇALIŞAN HESABI ONAYI — GÜVENLİĞİN TEMEL TAŞI.
+  ///
+  /// `false` iken kullanıcı GİRİŞ YAPAMAZ (şifre doğru olsa bile), dolayısıyla
+  /// hiçbir panele giremez ve hiçbir rezervasyon göremez. Onayı yalnızca
+  /// SUPER_ADMIN verir.
+  ///
+  /// VARSAYILAN `false` BİLİNÇLİDİR: /register herkese açık bir uçtur.
+  /// Varsayılan `true` olsaydı, şirket domainine sahip herhangi biri kayıt
+  /// olup anında tüm müşteri verisine erişirdi.
+  ///
+  /// Müşteri kaydı (CUSTOMER) bu akıştan MUAFTIR ve kayıt anında `true`
+  /// yazılır — müşterinin onay beklemesi için bir sebep yok.
+  isApproved Boolean @default(false)
+
+  /// Kayıt sırasında talep edilen pozisyon (ADMIN = sekreterlik, DRIVER = şoför).
+  ///
+  /// Bu alan yalnızca bir TALEPTİR, yetki DEĞİLDİR. Gerçek yetki `role`
+  /// alanındadır ve onu yalnızca SUPER_ADMIN onay ekranından yazabilir.
+  /// Kullanıcının kendi seçtiği değerin doğrudan role yazılması, kayıt
+  /// formunun bir yetki dağıtım aracına dönüşmesi olurdu.
+  requestedRole Role?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Bu kullanıcının MÜŞTERİ olarak oluşturduğu rezervasyonlar.
+  bookings Booking[] @relation("BookingCustomer")
+
+  // --- Panel tarafı ilişkileri ---------------------------------------------
+  // Aynı modele birden fazla ilişki gittiği için Prisma İSİMLENDİRME ister;
+  // isimsiz bırakılırsa hangi alanın hangi ilişkiye ait olduğu belirsiz kalır.
+
+  /// Bu yöneticinin en son işlem yaptığı rezervasyonlar.
+  handledBookings Booking[] @relation("BookingHandler")
+  /// Bu yöneticinin müşteriye gönderdiği yanıtlar.
+  sentResponses   BookingResponse[]
+  /// Bu yöneticinin yaptığı durum değişiklikleri.
+  statusChanges   BookingStatusLog[]
+  /// Bu ŞOFÖRE atanmış transferler.
+  drivenBookings  Booking[] @relation("BookingDriver")
+
+  @@map("users")
+}
+
+/// Transferin yönü.
+enum TripType {
+  ONE_WAY
+  ROUND_TRIP
+}
+
+/// Rezervasyonun yaşam döngüsü.
+///
+/// PENDING   yeni geldi, henüz kimse dokunmadı
+/// REVIEWING bir yönetici inceliyor / müşteriyle yazışıyor
+/// CONFIRMED onaylandı (müşteriye otomatik bilgilendirme gider)
+/// COMPLETED transfer gerçekleşti
+/// CANCELLED iptal edildi (müşteriye otomatik bilgilendirme gider)
+enum BookingStatus {
+  PENDING
+  REVIEWING
+  CONFIRMED
+  /// Şoför yola çıktı. Bu durumu YALNIZCA atanmış şoför yazabilir.
+  EN_ROUTE
+  COMPLETED
+  CANCELLED
+}
+
+/// Ana sayfadaki rezervasyon sihirbazından (BookingWizard) gelen talep.
+///
+/// TASARIM NOTU — fiyat alanları:
+/// Fiyatlar `Decimal` tutulur, `Float` DEĞİL. Para birimiyle çalışırken
+/// kayan nokta hataları (0.1 + 0.2 ≠ 0.3) kabul edilemez.
+///
+/// TASARIM NOTU — kopyalanan alanlar:
+/// `fullName`, `email`, `phone` kullanıcı tablosundan türetilmez, kaydın
+/// içine YAZILIR. Rezervasyon bir SÖZLEŞME kaydıdır: müşteri sonradan
+/// e-postasını değiştirse bile o günkü rezervasyonun kime ait olduğu
+/// değişmemelidir. `customerId` ise yalnızca oturum açmış kullanıcılar için
+/// dolar ve "Rezervasyonlarım" listesini beslemek içindir.
+model Booking {
+  id          String @id @default(cuid())
+  /// Müşteriye gösterilen, okunabilir takip kodu (örn. "KE-7F3K9Q").
+  bookingCode String @unique
+
+  /// Oturum açmadan da rezervasyon yapılabilir; bu yüzden opsiyoneldir.
+  customerId String?
+  customer   User?   @relation("BookingCustomer", fields: [customerId], references: [id])
+
+  // --- Adım 1: rota ve yolcular ---------------------------------------------
+  pickupLocation  String
+  dropoffLocation String
+  adultCount      Int
+  childCount      Int
+  currency        String
+
+  // --- Adım 2: araç ---------------------------------------------------------
+  vehicleType String
+  tripType    TripType
+
+  // --- Adım 3: kişisel bilgiler --------------------------------------------
+  fullName String
+  email    String
+  phone    String
+  notes    String?
+
+  // --- Adım 3: uçuş bilgileri ----------------------------------------------
+  arrivalDateTime      DateTime
+  flightNumber         String?
+  airlineOrDescription String?
+  dropoffAddress       String
+
+  /// Ekstralar: [{ id, type, quantity, unitPrice, totalPrice }]
+  /// JSON tutulur çünkü ekstra kataloğu koda gömülüdür (data/extras.ts) ve
+  /// zamanla değişir; kaydın o günkü hâlini dondurmak istiyoruz.
+  extras Json?
+
+  // --- Fiyat ----------------------------------------------------------------
+  /// Araç ücreti (ekstralar hariç).
+  basePrice  Decimal @db.Decimal(10, 2)
+  /// Ekstralar dahil ödenecek tutar.
+  totalPrice Decimal @db.Decimal(10, 2)
+
+  status BookingStatus @default(PENDING)
+
+  // --- Panel (yönetici) tarafı ---------------------------------------------
+
+  /// EN SON işlem yapan yönetici. Bilgi amaçlıdır, MÜNHASIR ATAMA DEĞİLDİR:
+  /// herhangi bir yönetici herhangi bir rezervasyonu görebilir ve işleyebilir.
+  handledById String?
+  handledBy   User?   @relation("BookingHandler", fields: [handledById], references: [id])
+
+  /// TRANSFERİ YAPACAK ŞOFÖR.
+  ///
+  /// `handledById`'den farklıdır: o "en son kim dokundu" bilgisidir, bu ise
+  /// GERÇEK BİR ATAMADIR ve şoförün ne göreceğini belirler. Şoför yalnızca
+  /// `driverId` kendisine eşit olan kayıtları görebilir.
+  ///
+  /// `onDelete` belirtilmez (varsayılan: restrict): atanmış bir şoförün
+  /// hesabı silinmek istenirse veritabanı buna izin vermez. Aksi hâlde
+  /// transfer sessizce şoförsüz kalırdı.
+  driverId         String?
+  driver           User?     @relation("BookingDriver", fields: [driverId], references: [id])
+  /// Atamanın yapıldığı an — denetim izi.
+  driverAssignedAt DateTime?
+
+  /// Yöneticiler arası serbest not. MÜŞTERİYE ASLA GÖNDERİLMEZ ve müşteri
+  /// tarafındaki hiçbir ekranda gösterilmez.
+  internalNote String?
+
+  /// Müşteriye gönderilen yanıtlar ve durum değişikliği kayıtları.
+  responses     BookingResponse[]
+  statusHistory BookingStatusLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Panelde "son gelen rezervasyonlar" ve müşteri listesi sorguları için.
+  @@index([customerId])
+  @@index([status, createdAt])
+  @@index([handledById])
+  /// Şoför panelinin ana sorgusu: "bana atanmış, tarihe göre sıralı".
+  @@index([driverId, arrivalDateTime])
+  @@map("bookings")
+}
+
+/// Bir yöneticinin müşteriye gönderdiği yanıt.
+///
+/// Mesaj ÖNCE buraya yazılır, SONRA e-posta gönderilir: mail servisi hata
+/// verse bile yanıtın kaydı kaybolmaz (bkz. app/actions/sendBookingResponse.ts).
+model BookingResponse {
+  id        String  @id @default(cuid())
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  sentById String
+  sentBy   User   @relation(fields: [sentById], references: [id])
+
+  message String
+  /// E-posta gerçekten gönderilebildi mi? Panelde uyarı göstermek için.
+  emailDelivered Boolean @default(false)
+
+  sentAt DateTime @default(now())
+
+  @@index([bookingId, sentAt])
+  @@map("booking_responses")
+}
+
+/// Durum değişikliği kaydı — kim, ne zaman, hangi durumdan hangisine.
+///
+/// `oldStatus` yalnızca ilk kayıtta null olabilir (kayıt oluşturulduğunda
+/// öncesi yoktur).
+model BookingStatusLog {
+  id        String  @id @default(cuid())
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  oldStatus BookingStatus?
+  newStatus BookingStatus
+
+  changedById String
+  changedBy   User   @relation(fields: [changedById], references: [id])
+
+  changedAt DateTime @default(now())
+
+  @@index([bookingId, changedAt])
+  @@map("booking_status_logs")
+}
